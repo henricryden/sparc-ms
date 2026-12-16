@@ -32,12 +32,16 @@ Rerunning in the same directory replaces files with the same names.
 
 ## Interactive figures and data
 
-The `gh-pages` branch contains a standalone Bokeh page. It shows the
-paired lesion and brain-volume plots, the lesion Bland–Altman plots,
-and tables of the exact paired measurements and sensitivity bounds.
-Hover over points to see the CSV row and measurements. The table uses
-the same row numbers across all three tabs. The page embeds Bokeh and
-the data, so it needs no Python server or external assets to display.
+The `gh-pages` branch contains a standalone Bokeh page. The square panels
+follow the manuscript layouts. The lesion agreement plots sit above their
+Bland–Altman plots. All three brain-volume comparisons are visible together
+in positions B–D, with the upper-left alignment position blank. There are
+no tabs. Hover over a point to see its measurements and highlight the same
+examination across the plots and tables. The highlight stays visible while
+you scroll. The tables
+display measurements and bounds to one decimal place. The CSV and the
+analysis retain source precision. The page embeds Bokeh and the data, so it
+needs no Python server or external assets to display.
 
 To rebuild and open the local preview, run:
 
