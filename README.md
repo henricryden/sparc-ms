@@ -34,15 +34,15 @@ Rerunning in the same directory replaces files with the same names.
 
 ## Interactive figures and data
 
-The `gh-pages` branch contains a standalone Bokeh page. The square panels
-follow the manuscript layouts. The lesion agreement plots sit above their
-Bland–Altman plots. The FLAIR-to-T1 alignment panel (A) and the three
-brain-volume comparisons (B–D) are visible together. There are no tabs. Hover over a point to see its measurements and highlight the same
+Open the [interactive dashboard](https://henricryden.github.io/sparc-ms/).
+The square panels follow the manuscript layouts. The lesion agreement
+plots sit above their Bland–Altman plots. The FLAIR-to-T1 alignment panel
+(A) and the three brain-volume comparisons (B–D) are visible together.
+Hover over a point to see its measurements and highlight the same
 examination across the plots and tables. The highlight stays visible while
-you scroll. The tables
-display measurements and bounds to one decimal place. The CSV and the
-analysis retain source precision. The page embeds Bokeh and the data, so it
-needs no Python server or external assets to display.
+you scroll. The tables display one decimal place. The CSV and analysis
+retain source precision. The `gh-pages` branch contains the standalone
+page with Bokeh and the data embedded.
 
 To rebuild and open the local preview, run:
 
