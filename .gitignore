@@ -1,0 +1,10 @@
+# Allow only the distribution files. Ignore private tables, medical images,
+# generated outputs, caches, virtual environments, and local configurations.
+*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/analysis.py
+!/dashboard.py
+!/study_data.csv
+!/requirements.txt
