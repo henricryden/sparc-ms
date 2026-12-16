@@ -56,9 +56,10 @@ command produces the manuscript SVGs and numerical summary CSVs.
 
 `study_data.csv` contains the exact frozen quantitative measurements for
 all 11 paired examinations. Each row keeps the conventional and SPARC
-measurements and their sensitivity bounds together. Rows were randomly
-ordered. The CSV contains only numeric measurements and bounds, with no row
-identifier, demographics, examination dates, or source filenames. Alternate
+measurements and their sensitivity bounds together. Rows are sorted by
+ascending SPARC lesion volume at probability threshold 0.50. The CSV
+contains only numeric measurements and bounds, with no row identifier,
+demographics, examination dates, or source filenames. Alternate
 inputs must follow the same schema with complete numeric fields and at least
 two paired examinations.
 
@@ -137,8 +138,8 @@ source images, segmentation masks, or registration transforms.
 ## Data release status
 
 The CSV contains exact measurements from a small clinical cohort. Removing
-direct identifiers and shuffling rows leaves a risk of linkage by distinctive
-measurement combinations, including linkage to manuscript case descriptions
+direct identifiers leaves a risk of linkage by distinctive measurement
+combinations, including linkage to manuscript case descriptions
 or other copies of the measurements. Public distribution of either
 `study_data.csv` or the Bokeh page requires confirmation of data-sharing
 permissions because both contain the exact measurements. The local Git
