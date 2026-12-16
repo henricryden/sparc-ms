@@ -11,8 +11,10 @@ lesion-count comparison.
 The analysis starts with tabulated measurements. In the study, LST-AI 1.2.0
 derived lesion measurements from native-resolution T2-FLAIR and T1-weighted
 images, and robust SynthSeg 2.0 in FreeSurfer 8.2.0 provided soft brain volumes
-from native T1-weighted images. Image reconstruction, preprocessing,
-registration, segmentation, and thresholding are upstream steps.
+from native T1-weighted images. The alignment measurements come from rigid
+native-space T2-FLAIR-to-T1 registration after accounting for the prescribed
+image geometry. Image reconstruction, preprocessing, registration,
+segmentation, and thresholding are upstream steps.
 
 ## Run the manuscript analysis
 
@@ -34,9 +36,8 @@ Rerunning in the same directory replaces files with the same names.
 
 The `gh-pages` branch contains a standalone Bokeh page. The square panels
 follow the manuscript layouts. The lesion agreement plots sit above their
-Bland–Altman plots. All three brain-volume comparisons are visible together
-in positions B–D, with the upper-left alignment position blank. There are
-no tabs. Hover over a point to see its measurements and highlight the same
+Bland–Altman plots. The FLAIR-to-T1 alignment panel (A) and the three
+brain-volume comparisons (B–D) are visible together. There are no tabs. Hover over a point to see its measurements and highlight the same
 examination across the plots and tables. The highlight stays visible while
 you scroll. The tables
 display measurements and bounds to one decimal place. The CSV and the
@@ -70,6 +71,8 @@ two paired examinations.
 | `icv_mm3` | SynthSeg intracranial volume | mm³ |
 | `white_matter_mm3` | SynthSeg cerebral white matter volume | mm³ |
 | `gray_matter_mm3` | SynthSeg cortical gray matter volume | mm³ |
+| `alignment_translation_mm` | Residual magnitude of FLAIR-to-T1 translation | mm |
+| `alignment_rotation_deg` | Residual FLAIR-to-T1 rotation angle | Degrees |
 
 Each stem has a `_conventional` and a `_sparc` column. Each lesion stem also
 has a `_conventional_min`, `_conventional_max`, `_sparc_min`, and `_sparc_max`
@@ -77,7 +80,9 @@ column for precomputed threshold-sensitivity bounds in the same unit. The
 frozen study inputs used the minimum and maximum of the measurements at
 thresholds 0.40 and 0.60, separately for each acquisition and measure. Each
 pair of bounds must contain the corresponding measurement at threshold 0.50.
-The orange bars show threshold sensitivity.
+The orange bars show threshold sensitivity. For other data, supply either
+all four alignment columns or none. The alignment plot uses the manuscript screen of translation at most
+30 mm and rotation at most 15°. The table retains all supplied measurements.
 
 Measurements must be finite and nonnegative. The original logarithmic lesion
 scatter plots require strictly positive values and bounds. If these conditions
@@ -104,10 +109,10 @@ with two strictly positive measurements and requires at least two such pairs.
   and threshold-sensitivity bars. The bottom panels show back-transformed
   relative differences against the geometric mean of each pair, with the
   geometric mean difference and limits of agreement.
-- **`figure_05_brain_volumes.svg`** reproduces the three linear paired-volume
-  panels (B–D) of Figure 5, with matched axes and identity lines. Panel A is
-  blank because the residual FLAIR-to-T1 alignment plot belongs to the
-  upstream registration workflow.
+- **`figure_05_brain_volumes.svg`** reproduces Figure 5. Panel A shows
+  residual FLAIR-to-T1 alignment. Panels B–D show linear paired-volume
+  comparisons with matched axes and identity lines. Panel A is blank for
+  alternate inputs without alignment measurements.
 
 The paired summaries follow the study's final manuscript summary. Plotting
 follows the source used to assemble Figures 4 and 5, including the original
@@ -124,14 +129,13 @@ relative differences, the counts of higher and equal SPARC values, and the
 brain-volume mean differences and limits of agreement reported in the
 quantitative rows of Table 2. They reproduce Figure 4A–D, including the
 sensitivity bars and the lesion log-ratio Bland–Altman points and limits,
-and the volume comparisons in Figure 5B–D. Rendering can vary with platform
-and font versions.
+and the alignment and volume comparisons in Figure 5A–D. Rendering can
+vary with platform and font versions.
 
 Acquisition times, reader preferences and inter-reader agreement,
 demographics, protocol and sequence timing, the sequence schematic (Figure
 1), the clinical image panels, display normalization, and anatomical findings
-(Figures 2–3), and the residual FLAIR-to-T1 alignment results (Figure 5A) are
-outside the package. The CSV stores the two endpoints of each sensitivity
+(Figures 2–3) are outside the package. The CSV stores the two endpoints of each sensitivity
 range used for Figure 4. It does not contain the full threshold sweep,
 source images, segmentation masks, or registration transforms.
 

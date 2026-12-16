@@ -25,6 +25,10 @@ BRAIN_MEASURES = {
     "gray_matter_mm3": ("Cortical gray matter", 50),
 }
 METHODS = ("conventional", "sparc")
+ALIGNMENT_MEASURES = {
+    "alignment_translation_mm": "Translation (mm)",
+    "alignment_rotation_deg": "Rotation (°)",
+}
 MARKER_COLOR = "#4b275f"
 SPAN_COLOR = "#d06b32"
 
@@ -41,7 +45,9 @@ def load_pairs(path: Path) -> dict[str, pd.DataFrame]:
     }
     expected = {f"{measure}_{column}" for measure, names in columns.items() for column in names}
     data = pd.read_csv(path, dtype=float)
-    if set(data.columns) != expected:
+    alignment_columns = [f"{measure}_{method}" for measure in ALIGNMENT_MEASURES for method in METHODS]
+    has_alignment = set(data.columns) == expected.union(alignment_columns)
+    if not has_alignment and set(data.columns) != expected:
         raise ValueError("CSV headers must match the schema in study_data.csv")
     if len(data) < 2:
         raise ValueError("At least two paired examinations are required")
@@ -59,6 +65,8 @@ def load_pairs(path: Path) -> dict[str, pd.DataFrame]:
                 if not values[method].between(values[f"{method}_min"], values[f"{method}_max"]).all():
                     raise ValueError(f"{measure}: sensitivity bounds must contain the primary value")
         paired[measure] = values
+    if has_alignment:
+        paired["alignment"] = data[alignment_columns]
     return paired
 
 
@@ -170,6 +178,55 @@ def draw_brain_agreement(axis: plt.Axes, data: pd.DataFrame, tick_step: int) -> 
     axis.set_aspect("equal", adjustable="box")
 
 
+def alignment_plot_data(data: pd.DataFrame) -> tuple[pd.DataFrame, int]:
+    points = pd.concat([
+        pd.DataFrame({
+            "csv_row": data.index + 1,
+            "method": method,
+            "translation": data[f"alignment_translation_mm_{method}"],
+            "rotation": data[f"alignment_rotation_deg_{method}"],
+        })
+        for method in METHODS
+    ], ignore_index=True)
+    valid = points["translation"].le(30) & points["rotation"].le(15)
+    if not valid.any():
+        raise ValueError("No alignments pass the manuscript registration quality screen")
+    return points[valid], int((~valid).sum())
+
+
+def alignment_axis(values: pd.Series, minimum_padding: float) -> tuple[float, float, np.ndarray]:
+    upper = float(values.max()) * 1.05
+    lower = -max(minimum_padding, upper * 0.04)
+    ticks = np.arange(0, np.ceil(upper / 0.2) * 0.2 + 0.1, 0.2)
+    return lower, upper, ticks
+
+
+def draw_alignment(axis: plt.Axes, data: pd.DataFrame) -> None:
+    points, failures = alignment_plot_data(data)
+    for method, marker, color in (("conventional", "x", "#1f6f8b"), ("sparc", "o", MARKER_COLOR)):
+        rows = points[points["method"] == method]
+        label = "Conventional" if method == "conventional" else "SPARC"
+        axis.scatter(rows["translation"], rows["rotation"], s=16, marker=marker,
+                     color=color, linewidths=0.8, label=label, clip_on=False)
+
+    x_lower, x_upper, x_ticks = alignment_axis(points["translation"], 0.02)
+    y_lower, y_upper, y_ticks = alignment_axis(points["rotation"], 0.03)
+    axis.set(xlim=(x_lower, x_upper), ylim=(y_lower, y_upper),
+             xlabel=ALIGNMENT_MEASURES["alignment_translation_mm"],
+             ylabel=ALIGNMENT_MEASURES["alignment_rotation_deg"])
+    axis.set_xticks(x_ticks)
+    axis.set_yticks(y_ticks)
+    coincident = ((points["translation"] == 0) & (points["rotation"] == 0)).sum()
+    if coincident:
+        axis.annotate(f"Perfect alignment ({coincident}x)", xy=(0, 0), xytext=(0.45, 0.18),
+                      textcoords="axes fraction", fontsize=6.5,
+                      arrowprops={"arrowstyle": "->", "color": "#555555", "linewidth": 0.8})
+    axis.legend(loc="upper left", fontsize=6.5, frameon=False, handletextpad=0.4)
+    if failures:
+        axis.text(0.98, 0.03, f"{failures} registrations failed QC", transform=axis.transAxes,
+                  ha="right", fontsize=6.5, color="#555555")
+
+
 def format_panel(axis: plt.Axes, title: str) -> None:
     axis.set_title(title, loc="left")
     axis.set_box_aspect(1)
@@ -180,7 +237,9 @@ def format_panel(axis: plt.Axes, title: str) -> None:
 
 
 def write_results(paired: dict[str, pd.DataFrame], output: Path) -> None:
-    summary = pd.DataFrame(summarize_pairs(key, values) for key, values in paired.items())
+    summary = pd.DataFrame(
+        summarize_pairs(key, paired[key]) for key in (*LESION_MEASURES, *BRAIN_MEASURES)
+    )
     summary.to_csv(output / "paired_summary.csv", index=False)
 
     plt.rcParams.update({
@@ -204,7 +263,11 @@ def write_results(paired: dict[str, pd.DataFrame], output: Path) -> None:
 
     figure, axes = plt.subplots(2, 2, figsize=(7.2, 6.4), layout="constrained")
     figure.get_layout_engine().set(w_pad=0.04, h_pad=0.04, wspace=0.03)
-    axes[0, 0].set_axis_off()
+    if "alignment" in paired:
+        draw_alignment(axes[0, 0], paired["alignment"])
+        format_panel(axes[0, 0], "A  FLAIR-to-T1 rigid alignment")
+    else:
+        axes[0, 0].set_axis_off()
     for panel, axis, (measure, (title, tick_step)) in zip(
         "BCD", axes.flat[1:], BRAIN_MEASURES.items(), strict=True
     ):

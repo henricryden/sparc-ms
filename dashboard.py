@@ -8,8 +8,8 @@ from pathlib import Path
 from bokeh.embed import file_html
 from bokeh.layouts import column, row
 from bokeh.models import (
-    ColumnDataSource, CustomJS, DataTable, Div, FixedTicker, HoverTool,
-    HTMLTemplateFormatter, InlineStyleSheet, Range1d, Spacer, Span, TableColumn,
+    Arrow, ColumnDataSource, CustomJS, DataTable, Div, FixedTicker, HoverTool,
+    HTMLTemplateFormatter, InlineStyleSheet, Label, NormalHead, Range1d, Spacer, Span, TableColumn,
 )
 from bokeh.plotting import figure
 from bokeh.resources import INLINE
@@ -17,8 +17,8 @@ import numpy as np
 import pandas as pd
 
 from analysis import (
-    BRAIN_MEASURES, LESION_MEASURES, MARKER_COLOR, METHODS, SPAN_COLOR,
-    agreement_limits, lesion_log_ratio_agreement, load_pairs,
+    ALIGNMENT_MEASURES, BRAIN_MEASURES, LESION_MEASURES, MARKER_COLOR, METHODS, SPAN_COLOR,
+    agreement_limits, alignment_axis, alignment_plot_data, lesion_log_ratio_agreement, load_pairs,
 )
 
 
@@ -108,6 +108,51 @@ def bland_altman_plot(data, measure, title):
     )
 
 
+def alignment_panel(data: pd.DataFrame):
+    points, failures = alignment_plot_data(data)
+    x_lower, x_upper, x_ticks = alignment_axis(points["translation"], 0.02)
+    y_lower, y_upper, y_ticks = alignment_axis(points["rotation"], 0.03)
+    plot = figure(
+        title="A  FLAIR-to-T1 rigid alignment",
+        x_axis_label=ALIGNMENT_MEASURES["alignment_translation_mm"],
+        y_axis_label=ALIGNMENT_MEASURES["alignment_rotation_deg"],
+        x_range=(x_lower, max(x_upper, x_ticks[-1])), y_range=(y_lower, max(y_upper, y_ticks[-1])),
+        frame_width=FRAME_SIZE, frame_height=FRAME_SIZE, width=PANEL_WIDTH,
+        min_border_left=65, min_border_top=28, tools="pan,wheel_zoom,box_zoom,reset",
+    )
+    plot.xaxis.ticker = FixedTicker(ticks=x_ticks.tolist())
+    plot.yaxis.ticker = FixedTicker(ticks=y_ticks.tolist())
+    for method, marker, color in (("conventional", "x", "#1f6f8b"), ("sparc", "circle", MARKER_COLOR)):
+        rows = points[points["method"] == method]
+        source = ColumnDataSource(rows[["csv_row", "translation", "rotation"]])
+        label = "Conventional" if method == "conventional" else "SPARC"
+        style = dict(POINT_STYLE, fill_color=color)
+        if marker == "x":
+            style["line_color"] = color
+        renderer = plot.scatter(
+            "translation", "rotation", source=source, marker=marker,
+            legend_label=label, **style,
+        )
+        renderer.tags = ["alignment"]
+        plot.add_tools(HoverTool(renderers=[renderer], tooltips=[
+            ("CSV row", "@csv_row"), ("Acquisition", label),
+            ("Translation (mm)", "@translation{0.0000}"), ("Rotation (°)", "@rotation{0.0000}"),
+        ]))
+    plot.legend.location = "top_left"
+    plot.legend.label_text_font_size = "9pt"
+    coincident = ((points["translation"] == 0) & (points["rotation"] == 0)).sum()
+    if coincident:
+        label_x, label_y = x_upper * 0.45, y_upper * 0.16
+        plot.add_layout(Label(x=label_x, y=label_y, text=f"Perfect alignment ({coincident}×)",
+                              text_font_size="9pt", text_color="#555555"))
+        plot.add_layout(Arrow(x_start=label_x, y_start=label_y, x_end=0, y_end=0,
+                              end=NormalHead(size=7), line_color="#555555"))
+    panel = column(plot, width=PANEL_WIDTH)
+    if failures:
+        panel.children.append(Div(text=f"{failures} registrations failed the quality screen."))
+    return panel
+
+
 def measurement_table(raw, fields):
     source = ColumnDataSource({"csv_row": np.arange(1, len(raw) + 1), **raw[list(fields)]})
     columns = [TableColumn(field="csv_row", title="CSV row", width=65)]
@@ -174,6 +219,16 @@ def build_dashboard(study_path: Path, output: Path) -> None:
         for measure, title in short_names.items() for method in METHODS
     }
     tables.extend((Div(text="<h3>Brain volumes</h3>"), measurement_table(raw, brain_fields)))
+    alignment = Spacer(width=PANEL_WIDTH)
+    alignment_note = ""
+    if "alignment" in paired:
+        alignment = alignment_panel(paired["alignment"])
+        alignment_note = " Panel A shows residual translation and rotation after accounting for prescribed image geometry."
+        alignment_fields = {
+            f"{measure}_{method}": f"{method.capitalize()} {label.lower()}"
+            for measure, label in ALIGNMENT_MEASURES.items() for method in METHODS
+        }
+        tables.extend((Div(text="<h3>FLAIR-to-T1 rigid alignment</h3>"), measurement_table(raw, alignment_fields)))
     content = column(
         Div(text=f"<h1>SPARC paired MRI measurements</h1><p>{len(raw)} paired examinations "
                  "in participants with multiple sclerosis. Conventional and SPARC measurements "
@@ -182,9 +237,9 @@ def build_dashboard(study_path: Path, output: Path) -> None:
                  "Orange bars span measurements at thresholds 0.40 and 0.60.</p>"),
         row(*lesion_agreement),
         row(*lesion_bland_altman),
-        Div(text="<h2>Brain-volume agreement</h2><p>SynthSeg soft segmentation volumes. "
-                 "The upper-left position is reserved for the manuscript’s alignment panel.</p>"),
-        row(Spacer(width=PANEL_WIDTH), brain_panels[0]),
+        Div(text=f"<h2>Brain-volume agreement and alignment</h2>"
+                 f"<p>SynthSeg soft segmentation volumes.{alignment_note}</p>"),
+        row(alignment, brain_panels[0]),
         row(*brain_panels[1:]),
         Div(text="<h2>Paired measurements</h2><p>In the lesion tables, minimum and maximum "
                  "are the lower and higher measurements obtained at probability thresholds "
@@ -202,10 +257,20 @@ def build_dashboard(study_path: Path, output: Path) -> None:
             const [index] = cb_data.index.indices
             if (index == null)
                 return
-            const row = cb_data.renderer.data_source.data.csv_row[index]
+            const renderer = cb_data.renderer
+            const data = renderer.data_source.data
+            const rows = new Set([data.csv_row[index]])
+            if (renderer.tags.includes("alignment")) {
+                for (let i = 0; i < data.csv_row.length; i++) {
+                    if (data.translation[i] === data.translation[index] &&
+                        data.rotation[i] === data.rotation[index])
+                        rows.add(data.csv_row[i])
+                }
+            }
             for (const source of sources) {
-                const match = source.data.csv_row.indexOf(row)
-                source.selected.indices = match < 0 ? [] : [match]
+                source.selected.indices = Array.from(
+                    source.data.csv_row, (row, i) => rows.has(row) ? i : -1
+                ).filter(i => i >= 0)
             }
         """,
     )
