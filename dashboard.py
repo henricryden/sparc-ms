@@ -186,8 +186,10 @@ def build_dashboard(study_path: Path, output: Path) -> None:
                  "The upper-left position is reserved for the manuscript’s alignment panel.</p>"),
         row(Spacer(width=PANEL_WIDTH), brain_panels[0]),
         row(*brain_panels[1:]),
-        Div(text="<h2>Paired measurements</h2><p>Tables display one decimal place. "
-                 "Hover over a point to highlight its examination across the plots and tables.</p>"),
+        Div(text="<h2>Paired measurements</h2><p>In the lesion tables, minimum and maximum "
+                 "are the lower and higher measurements obtained at probability thresholds "
+                 "0.40 and 0.60, calculated separately for each examination and acquisition. "
+                 "The primary measurement uses threshold 0.50.</p>"),
         *tables,
         sizing_mode="stretch_width", margin=(12, 24),
     )
