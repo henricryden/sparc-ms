@@ -40,8 +40,9 @@ plots sit above their Bland–Altman plots. The FLAIR-to-T1 alignment panel
 (A) and the three brain-volume comparisons (B–D) are visible together.
 Hover over a point to see its measurements and highlight the same
 examination across the plots and tables. The highlight stays visible while
-you scroll. The tables display one decimal place. The CSV and analysis
-retain source precision. The `gh-pages` branch contains the standalone
+you scroll. The alignment table displays two decimal places. The other
+tables display one. The CSV and analysis retain source precision. The
+`gh-pages` branch contains the standalone
 page with Bokeh and the data embedded.
 
 To rebuild and open the local preview, run:

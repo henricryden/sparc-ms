@@ -153,10 +153,10 @@ def alignment_panel(data: pd.DataFrame):
     return panel
 
 
-def measurement_table(raw, fields):
+def measurement_table(raw, fields, *, decimal_places=1):
     source = ColumnDataSource({"csv_row": np.arange(1, len(raw) + 1), **raw[list(fields)]})
     columns = [TableColumn(field="csv_row", title="CSV row", width=65)]
-    decimal = HTMLTemplateFormatter(template="<%= Number(value).toFixed(1) %>")
+    decimal = HTMLTemplateFormatter(template=f"<%= Number(value).toFixed({decimal_places}) %>")
     columns.extend(
         TableColumn(field=field, title=label, width=195, formatter=decimal)
         for field, label in fields.items()
@@ -228,7 +228,10 @@ def build_dashboard(study_path: Path, output: Path) -> None:
             f"{measure}_{method}": f"{method.capitalize()} {label.lower()}"
             for measure, label in ALIGNMENT_MEASURES.items() for method in METHODS
         }
-        tables.extend((Div(text="<h3>FLAIR-to-T1 rigid alignment</h3>"), measurement_table(raw, alignment_fields)))
+        tables.extend((
+            Div(text="<h3>FLAIR-to-T1 rigid alignment</h3>"),
+            measurement_table(raw, alignment_fields, decimal_places=2),
+        ))
     content = column(
         Div(text=f"<h1>SPARC paired MRI measurements</h1><p>{len(raw)} paired examinations "
                  "in participants with multiple sclerosis. Conventional and SPARC measurements "
